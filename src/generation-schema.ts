@@ -68,16 +68,23 @@ export class GenerationSchema extends ManagedObject {
         ? referenceType(zodType as ZodTypeAny)
         : zodTypeToSwiftString(zodType as ZodTypeAny);
 
-      const propRef = native.generationSchemaPropertyCreate(
-        propName,
-        meta.description ?? null,
-        swiftType,
-        optional,
+      const propRef = requirePointer(
+        native.generationSchemaPropertyCreate(
+          propName,
+          meta.description ?? null,
+          swiftType,
+          optional,
+        ),
+        "generationSchemaPropertyCreate",
       );
 
-      applyGuides(native, propRef, meta.guides, zodType as ZodTypeAny);
-
-      native.generationSchemaAddProperty(schemaRef, propRef);
+      try {
+        applyGuides(native, propRef, meta.guides, zodType as ZodTypeAny);
+        native.generationSchemaAddProperty(schemaRef, propRef);
+      } finally {
+        // The schema keeps its own reference to the property.
+        native.fmRelease(propRef);
+      }
     }
 
     // Add nested/reference schemas

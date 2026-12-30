@@ -74,4 +74,54 @@ describe("schema regressions", () => {
     generable(z.object({ name: z.string() })).generationSchema();
     expect(descriptions).toEqual([null]);
   });
+
+  it("gives nested schemas names the native array parser accepts", () => {
+    const mock = createMockNative();
+    const types: string[] = [];
+    const schemaNames: string[] = [];
+    mock.generationSchemaCreate = (name) => {
+      schemaNames.push(name);
+      return mock.nextPtr();
+    };
+    mock.generationSchemaPropertyCreate = (_name, _description, type) => {
+      types.push(type);
+      return mock.nextPtr();
+    };
+    setNativeBindingsForTests(mock);
+
+    const item = () => z.object({ name: z.string() });
+    const Pets = generable(
+      z.object({
+        "old pets": z.array(item()),
+        "old-pets": z.array(item()),
+        owner: item(),
+      }),
+      "A pet profile",
+    );
+    Pets.generationSchema();
+
+    expect(Pets.name).toBe("A pet profile");
+    expect(schemaNames).toContain("A pet profile");
+    expect(types).toContain("array<A_pet_profile_old_pets>");
+    expect(types).toContain("array<A_pet_profile_old_pets_2>");
+    expect(types).toContain("A_pet_profile_owner");
+    for (const type of types.filter((t) => t.startsWith("array<"))) {
+      expect(type).toMatch(/^array<\w+>$/);
+      expect(schemaNames).toContain(type.slice("array<".length, -1));
+    }
+  });
+
+  it("releases each property once the schema holds it", () => {
+    const mock = createMockNative();
+    const created: number[] = [];
+    mock.generationSchemaPropertyCreate = () => {
+      const ptr = mock.nextPtr();
+      created.push(ptr);
+      return ptr;
+    };
+    setNativeBindingsForTests(mock);
+    generable(z.object({ a: z.string(), b: z.number() }), "Two").generationSchema();
+    expect(created).toHaveLength(2);
+    expect(mock.releaseCalls.map(Number)).toEqual(created);
+  });
 });
