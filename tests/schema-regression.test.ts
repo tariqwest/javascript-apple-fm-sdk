@@ -133,4 +133,13 @@ describe("schema regressions", () => {
     );
     expect(result).toEqual([9, null, "why it refused"]);
   });
+
+  it("applies an empty-string constant", () => {
+    const mock = createMockNative();
+    const choices: string[][] = [];
+    mock.generationSchemaPropertyAddAnyOfGuide = (_prop, values) => { choices.push(values); };
+    setNativeBindingsForTests(mock);
+    generable(z.object({ blank: guide(z.string(), { constant: "" }) }), "Blank").generationSchema();
+    expect(choices).toEqual([[""]]);
+  });
 });

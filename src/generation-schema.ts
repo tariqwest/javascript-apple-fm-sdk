@@ -126,31 +126,31 @@ function applyGuides(
     native.generationSchemaPropertyAddRangeGuide(propRef, min, max, isArray);
   }
 
-  if (guides.minimum !== undefined) {
+  if (guides.minimum != null) {
     native.generationSchemaPropertyAddMinimumGuide(propRef, guides.minimum, isArray);
   }
 
-  if (guides.maximum !== undefined) {
+  if (guides.maximum != null) {
     native.generationSchemaPropertyAddMaximumGuide(propRef, guides.maximum, isArray);
   }
 
-  if (guides.count !== undefined) {
+  if (guides.count != null) {
     native.generationSchemaPropertyAddCountGuide(propRef, guides.count, false);
   }
 
-  if (guides.minItems !== undefined) {
+  if (guides.minItems != null) {
     native.generationSchemaPropertyAddMinItemsGuide(propRef, guides.minItems);
   }
 
-  if (guides.maxItems !== undefined) {
+  if (guides.maxItems != null) {
     native.generationSchemaPropertyAddMaxItemsGuide(propRef, guides.maxItems);
   }
 
-  if (guides.regex) {
+  if (guides.regex != null) {
     native.generationSchemaPropertyAddRegex(propRef, guides.regex, isArray);
   }
 
-  if (guides.constant) {
+  if (guides.constant != null) {
     // constant is implemented as anyOf with a single value
     native.generationSchemaPropertyAddAnyOfGuide(propRef, [guides.constant], isArray);
   }

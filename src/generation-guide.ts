@@ -54,6 +54,45 @@ export type GuidedZodType<T extends ZodTypeAny = ZodTypeAny> = T & {
   [GUIDE_META]: GuideMeta;
 };
 
+function validateConstraints(constraints: GuideConstraints): void {
+  const { anyOf, constant, count, minItems, maxItems, minimum, maximum, range, regex } =
+    constraints;
+  const isNumber = (value: unknown) =>
+    typeof value === "number" && !Number.isNaN(value);
+
+  if (
+    anyOf != null &&
+    (!Array.isArray(anyOf) || !anyOf.every((choice) => typeof choice === "string"))
+  ) {
+    throw new Error("'anyOf' must be an array of strings");
+  }
+  if (constant != null && typeof constant !== "string") {
+    throw new Error("'constant' must be a string");
+  }
+  if (count != null && (!Number.isInteger(count) || count <= 0)) {
+    throw new Error("'count' must be a positive integer");
+  }
+  for (const [name, value] of Object.entries({ minItems, maxItems })) {
+    if (value != null && (!Number.isInteger(value) || value < 0)) {
+      throw new Error(`'${name}' must be a non-negative integer`);
+    }
+  }
+  for (const [name, value] of Object.entries({ minimum, maximum })) {
+    if (value != null && !isNumber(value)) {
+      throw new Error(`'${name}' must be a number`);
+    }
+  }
+  if (
+    range != null &&
+    (!Array.isArray(range) || range.length !== 2 || !range.every(isNumber))
+  ) {
+    throw new Error("'range' must be a [min, max] pair of numbers");
+  }
+  if (regex != null && typeof regex !== "string") {
+    throw new Error("'regex' must be a string");
+  }
+}
+
 /**
  * Annotate a Zod type with generation guide constraints.
  *
@@ -82,6 +121,7 @@ export function guide<T extends ZodTypeAny>(
     const { description: desc, ...rest } = descriptionOrConstraints;
     description = desc;
     constraints = rest;
+    validateConstraints(constraints);
   }
 
   const guided = schema as GuidedZodType<T>;

@@ -132,6 +132,26 @@ describe("GenerationOptions", () => {
     expect(opts.maximumResponseTokens).toBe(200);
   });
 
+  it("rejects invalid temperature and token limits", () => {
+    for (const temperature of [-0.1, Number.NaN, "0.5" as unknown as number]) {
+      expect(() => new GenerationOptions({ temperature })).toThrow("'temperature'");
+    }
+    for (const maximumResponseTokens of [0, -1, 1.5]) {
+      expect(() => new GenerationOptions({ maximumResponseTokens })).toThrow(
+        "'maximumResponseTokens' must be a positive integer",
+      );
+    }
+    expect(new GenerationOptions({ temperature: 0 }).toJSON()).toEqual({ temperature: 0 });
+  });
+
+  it("treats null like an omitted option", () => {
+    const options = new GenerationOptions({
+      temperature: null as unknown as undefined,
+      maximumResponseTokens: null as unknown as undefined,
+    });
+    expect(options.toJSON()).toEqual({});
+  });
+
   it("toJSON() serializes for the C API", () => {
     const opts = new GenerationOptions({
       sampling: SamplingMode.random({ top: 50, seed: 42 }),

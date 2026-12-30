@@ -120,9 +120,25 @@ export class GenerationOptions {
   readonly maximumResponseTokens?: number;
 
   constructor(init?: GenerationOptionsInit) {
+    const temperature = init?.temperature ?? undefined;
+    const maximumResponseTokens = init?.maximumResponseTokens ?? undefined;
+
+    if (temperature !== undefined && !Number.isFinite(temperature)) {
+      throw new Error("'temperature' must be a number");
+    }
+    if (temperature !== undefined && temperature < 0) {
+      throw new Error("'temperature' must be non-negative");
+    }
+    if (
+      maximumResponseTokens !== undefined &&
+      (!Number.isInteger(maximumResponseTokens) || maximumResponseTokens <= 0)
+    ) {
+      throw new Error("'maximumResponseTokens' must be a positive integer");
+    }
+
     this.sampling = init?.sampling;
-    this.temperature = init?.temperature;
-    this.maximumResponseTokens = init?.maximumResponseTokens;
+    this.temperature = temperature;
+    this.maximumResponseTokens = maximumResponseTokens;
   }
 
   /** Serialize to the JSON format expected by the C API's optionsJSON parameter. */
