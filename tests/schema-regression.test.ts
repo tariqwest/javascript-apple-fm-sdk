@@ -37,4 +37,41 @@ describe("schema regressions", () => {
     dispatchResponseEvent(JSON.stringify({ type: "error", payload: { status: 255, description: "native detail" } }), (status, text) => { result = [status, text]; });
     expect(result).toEqual([255, "native detail"]);
   });
+
+  it("keeps generable descriptions at the top level and when nested", () => {
+    const mock = createMockNative();
+    const schemas: Array<[string, string | null]> = [];
+    mock.generationSchemaCreate = (name, description) => {
+      schemas.push([name, description]);
+      return mock.nextPtr();
+    };
+    setNativeBindingsForTests(mock);
+
+    const Age = generable(z.object({ years: z.number().int() }), "A cat's age");
+    generable(
+      z.object({
+        age: Age.zodSchema,
+        pastAges: z.array(Age.zodSchema).optional(),
+        toy: z.object({ name: z.string() }),
+      }),
+      "Cat",
+    ).generationSchema();
+
+    expect(schemas).toContainEqual(["Cat", "Cat"]);
+    expect(schemas).toContainEqual(["Cat_age", "A cat's age"]);
+    expect(schemas).toContainEqual(["Cat_pastAges", "A cat's age"]);
+    expect(schemas).toContainEqual(["Cat_toy", null]);
+  });
+
+  it("sends no description when none is given", () => {
+    const mock = createMockNative();
+    const descriptions: Array<string | null> = [];
+    mock.generationSchemaCreate = (_name, description) => {
+      descriptions.push(description);
+      return mock.nextPtr();
+    };
+    setNativeBindingsForTests(mock);
+    generable(z.object({ name: z.string() })).generationSchema();
+    expect(descriptions).toEqual([null]);
+  });
 });

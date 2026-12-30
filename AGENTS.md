@@ -6,7 +6,7 @@ JavaScript/TypeScript SDK for Apple's on-device Foundation Models (SystemLanguag
 
 ## Upstream pin
 
-Compatible with **apple/python-apple-fm-sdk** `v0.2.2` (`618da8f1256c6d8008573aacb29705db86c1b11f`).
+Compatible with **apple/python-apple-fm-sdk** `v0.2.3` (`715d7e1821d264175fa0287578eee27579bf1dfc`).
 
 ```bash
 git submodule update --init --recursive

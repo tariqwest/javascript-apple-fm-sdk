@@ -120,6 +120,12 @@ export interface GenerableSchema<T = unknown> {
 // --- generable() factory ---
 
 /**
+ * Descriptions passed to `generable()`, keyed by Zod object, so a generable
+ * nested through its `zodSchema` keeps its description in the parent schema.
+ */
+const generableDescriptions = new WeakMap<ZodTypeAny, string>();
+
+/**
  * Create a guided generation schema from a Zod object schema.
  *
  * This is the TypeScript equivalent of Python's `@fm.generable` decorator.
@@ -145,6 +151,7 @@ export function generable<T extends ZodRawShape>(
   // Derive name from description or generate one
   const name = descriptionOrName ?? `GenerableSchema_${Date.now()}`;
   const description = descriptionOrName;
+  if (description !== undefined) generableDescriptions.set(schema, description);
   const buildSchema = (object: ZodObject<ZodRawShape>, schemaName: string, schemaDescription?: string): GenerationSchema => {
     const properties = new Map<string, PropertyMeta>();
     const nestedSchemas: GenerationSchema[] = [];
@@ -158,7 +165,11 @@ export function generable<T extends ZodRawShape>(
         guides: guideMeta?.constraints ?? {},
       };
       if (nestedType instanceof z.ZodObject) {
-        const nested = buildSchema(nestedType, `${schemaName}_${key}`);
+        const nested = buildSchema(
+          nestedType,
+          `${schemaName}_${key}`,
+          generableDescriptions.get(nestedType),
+        );
         meta.nestedSchema = nested;
         nestedSchemas.push(nested, ...nested.nestedSchemas);
       }
