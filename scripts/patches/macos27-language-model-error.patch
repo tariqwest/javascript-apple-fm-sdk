@@ -1,0 +1,222 @@
+diff --git a/foundation-models-c/Sources/FoundationModelsCBindings/FoundationModelsCBindings.swift b/foundation-models-c/Sources/FoundationModelsCBindings/FoundationModelsCBindings.swift
+index 903c4bf..69a29cd 100644
+--- a/foundation-models-c/Sources/FoundationModelsCBindings/FoundationModelsCBindings.swift
++++ b/foundation-models-c/Sources/FoundationModelsCBindings/FoundationModelsCBindings.swift
+@@ -233,6 +233,18 @@ private func performTokenCount(
+         callback(statusCode, 0, cString, unsafeSendableUserInfo.pointer)
+       }
+     } catch {
++      // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++      #if FM_HAS_MACOS_27_SDK
++      if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++        let modelError = error as? LanguageModelError
++      {
++        let statusCode = mapLanguageModelErrorToStatusCode(modelError)
++        modelError.localizedDescription.withCString { cString in
++          callback(statusCode, 0, cString, unsafeSendableUserInfo.pointer)
++        }
++        return
++      }
++      #endif
+       let debugDescription = formatErrorDescription(error)
+       debugDescription.withCString { cString in
+         callback(StatusCode.unknownError.rawValue, 0, cString, unsafeSendableUserInfo.pointer)
+@@ -510,6 +522,34 @@ private func mapGenerationErrorToStatusCode(_ error: LanguageModelSession.Genera
+   }
+ }
+ 
++// macOS 27 replaces the deprecated LanguageModelSession.GenerationError with
++// LanguageModelError. Map its cases to the same status codes so SDK callers
++// keep receiving typed errors. Cases without a matching status code stay
++// unknown; the generic catch keeps their NSError domain and code in the
++// description. Guarded by the macOS 27 SDK flag so older SDKs still build.
++#if FM_HAS_MACOS_27_SDK
++@available(macOS 27.0, iOS 27.0, visionOS 27.0, *)
++private func mapLanguageModelErrorToStatusCode(_ error: LanguageModelError) -> Int32 {
++  switch error {
++  case .contextSizeExceeded:
++    return StatusCode.exceededContextWindowSize.rawValue
++  case .rateLimited:
++    return StatusCode.rateLimited.rawValue
++  case .guardrailViolation:
++    return StatusCode.guardrailViolation.rawValue
++  case .refusal:
++    return StatusCode.refusal.rawValue
++  case .unsupportedGenerationGuide:
++    return StatusCode.unsupportedGuide.rawValue
++  case .unsupportedLanguageOrLocale:
++    return StatusCode.unsupportedLanguageOrLocale.rawValue
++  default:
++    print("Warning: Unknown LanguageModelError type encountered: \(error)")
++    return StatusCode.unknownError.rawValue
++  }
++}
++#endif
++
+ // Helper function to create detailed error descriptions from generic errors
+ private func formatErrorDescription(_ error: Error, function: String = #function) -> String {
+   let nsError = error as NSError
+@@ -634,6 +674,22 @@ public func FMLanguageModelSessionRespond(
+         unsafeSendableUserInfo.pointer
+       )
+     } catch {
++      // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++      #if FM_HAS_MACOS_27_SDK
++      if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++        let modelError = error as? LanguageModelError
++      {
++        let statusCode = mapLanguageModelErrorToStatusCode(modelError)
++        let description = modelError.localizedDescription
++        callback(
++          statusCode,
++          description,
++          description.utf8.count,
++          unsafeSendableUserInfo.pointer
++        )
++        return
++      }
++      #endif
+       // Generic error - unknown type
+       let debugDescription = formatErrorDescription(error)
+       callback(
+@@ -746,6 +802,22 @@ public func FMLanguageModelSessionResponseStreamIterate(
+         unsafeSendableUserInfo.pointer
+       )
+     } catch {
++      // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++      #if FM_HAS_MACOS_27_SDK
++      if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++        let modelError = error as? LanguageModelError
++      {
++        let statusCode = mapLanguageModelErrorToStatusCode(modelError)
++        let description = modelError.localizedDescription
++        callback(
++          statusCode,
++          description,
++          description.utf8.count,
++          unsafeSendableUserInfo.pointer
++        )
++        return
++      }
++      #endif
+       // Generic error - unknown type
+       let debugDescription = formatErrorDescription(error)
+       callback(
+@@ -823,6 +895,18 @@ public func FMLanguageModelSessionRespondWithSchema(
+       let contentRef = FMGeneratedContentRef(Unmanaged.passRetained(contentWrapper).toOpaque())
+       callback(statusCode, contentRef, unsafeSendableUserInfo.pointer)
+     } catch {
++      // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++      #if FM_HAS_MACOS_27_SDK
++      if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++        let modelError = error as? LanguageModelError
++      {
++        let statusCode = mapLanguageModelErrorToStatusCode(modelError)
++        let contentWrapper = GeneratedContentWrapper(content: modelError.localizedDescription)
++        let contentRef = FMGeneratedContentRef(Unmanaged.passRetained(contentWrapper).toOpaque())
++        callback(statusCode, contentRef, unsafeSendableUserInfo.pointer)
++        return
++      }
++      #endif
+       // Generic error - unknown type
+       let debugDescription = formatErrorDescription(error)
+       let contentWrapper = GeneratedContentWrapper(content: debugDescription)
+@@ -898,6 +982,18 @@ public func FMLanguageModelSessionRespondWithSchemaFromJSON(
+       let contentRef = FMGeneratedContentRef(Unmanaged.passRetained(contentWrapper).toOpaque())
+       callback(statusCode, contentRef, unsafeSendableUserInfo.pointer)
+     } catch {
++      // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++      #if FM_HAS_MACOS_27_SDK
++      if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++        let modelError = error as? LanguageModelError
++      {
++        let statusCode = mapLanguageModelErrorToStatusCode(modelError)
++        let contentWrapper = GeneratedContentWrapper(content: modelError.localizedDescription)
++        let contentRef = FMGeneratedContentRef(Unmanaged.passRetained(contentWrapper).toOpaque())
++        callback(statusCode, contentRef, unsafeSendableUserInfo.pointer)
++        return
++      }
++      #endif
+       // Generic error - unknown type
+       let debugDescription = formatErrorDescription(error)
+       let contentWrapper = GeneratedContentWrapper(content: debugDescription)
+@@ -977,6 +1073,19 @@ public func FMLanguageModelSessionGetTranscriptJSONString(
+     }
+     return nil
+   } catch {
++    // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++    #if FM_HAS_MACOS_27_SDK
++    if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++      let modelError = error as? LanguageModelError
++    {
++      let errorCode = mapLanguageModelErrorToStatusCode(modelError)
++      modelError.localizedDescription.withCString { cString in
++        outErrorCode?.pointee = errorCode
++        outErrorDescription?.pointee = UnsafePointer(strdup(cString))
++      }
++      return nil
++    }
++    #endif
+     // Generic error - unknown type
+     let debugDescription = error.localizedDescription
+     debugDescription.withCString { cString in
+@@ -1270,6 +1379,19 @@ public func FMGeneratedContentCreateFromJSON(
+     }
+     return nil
+   } catch {
++    // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++    #if FM_HAS_MACOS_27_SDK
++    if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++      let modelError = error as? LanguageModelError
++    {
++      let errorCode = mapLanguageModelErrorToStatusCode(modelError)
++      modelError.localizedDescription.withCString { cString in
++        outErrorCode?.pointee = errorCode
++        outErrorDescription?.pointee = UnsafePointer(strdup(cString))
++      }
++      return nil
++    }
++    #endif
+     // Generic error - unknown type
+     let debugDescription = error.localizedDescription
+     debugDescription.withCString { cString in
+@@ -1343,6 +1465,19 @@ public func FMGeneratedContentGetPropertyValue(
+     }
+     return nil
+   } catch {
++    // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++    #if FM_HAS_MACOS_27_SDK
++    if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++      let modelError = error as? LanguageModelError
++    {
++      let errorCode = mapLanguageModelErrorToStatusCode(modelError)
++      modelError.localizedDescription.withCString { cString in
++        outErrorCode?.pointee = errorCode
++        outErrorDescription?.pointee = UnsafePointer(strdup(cString))
++      }
++      return nil
++    }
++    #endif
+     // Generic error - unknown type
+     let debugDescription = error.localizedDescription
+     debugDescription.withCString { cString in
+@@ -1820,6 +1955,19 @@ public func FMBridgedToolCreate(
+     }
+     return nil
+   } catch {
++    // macOS 27 raises LanguageModelError instead of the deprecated GenerationError
++    #if FM_HAS_MACOS_27_SDK
++    if #available(macOS 27.0, iOS 27.0, visionOS 27.0, *),
++      let modelError = error as? LanguageModelError
++    {
++      let errorCode = mapLanguageModelErrorToStatusCode(modelError)
++      modelError.localizedDescription.withCString { cString in
++        outErrorCode?.pointee = errorCode
++        outErrorDescription?.pointee = UnsafePointer(strdup(cString))
++      }
++      return nil
++    }
++    #endif
+     // Generic error - unknown type
+     let debugDescription = error.localizedDescription
+     debugDescription.withCString { cString in

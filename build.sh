@@ -37,6 +37,25 @@ else
   echo "Warning: macOS SDK ${SDK_VERSION:-unknown} is older than 27; image prompts and the model variant will be unavailable." >&2
 fi
 
+# macOS 27 raises the new FoundationModels.LanguageModelError, which the pinned
+# bindings do not catch (they only know the deprecated GenerationError). Apply
+# the checked-in patch to the vendored submodule before building; the submodule
+# pin itself stays at the documented upstream commit. See reference/UPSTREAM.md.
+PATCH_FILE="scripts/patches/macos27-language-model-error.patch"
+if [[ ! -f "$PATCH_FILE" ]]; then
+  echo "Error: missing bindings patch at $PATCH_FILE" >&2
+  exit 1
+fi
+if git -C reference/python-apple-fm-sdk apply --reverse --check "../../$PATCH_FILE" 2>/dev/null; then
+  echo "Bindings patch already applied."
+elif git -C reference/python-apple-fm-sdk apply "../../$PATCH_FILE"; then
+  echo "Applied $PATCH_FILE to the vendored bindings."
+else
+  echo "Error: $PATCH_FILE does not apply to the vendored bindings." >&2
+  echo "The submodule pin may have changed; refresh the patch (see reference/UPSTREAM.md)." >&2
+  exit 1
+fi
+
 echo "Building Swift package (release) …"
 pushd "$FM_C_DIR" > /dev/null
 # The expansion guard keeps an empty array safe under `set -u` in bash 3.2.
