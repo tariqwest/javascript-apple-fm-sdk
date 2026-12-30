@@ -5,8 +5,12 @@
  * related types from prompt.py.
  */
 
+import { statSync } from "node:fs";
 import { getNativeBindings, requirePointer } from "./ffi/native.js";
-import type { FMComposedPrompt } from "./ffi/types.js";
+import {
+  FMComposedPromptAddImageError,
+  type FMComposedPrompt,
+} from "./ffi/types.js";
 
 // --- Errors ---
 
@@ -34,8 +38,21 @@ export abstract class Attachment {
   abstract addToComposedPrompt(composedPromptPtr: FMComposedPrompt): void;
 }
 
+function describeImageError(error: FMComposedPromptAddImageError): string {
+  switch (error) {
+    case FMComposedPromptAddImageError.UnsupportedOS:
+      return "this version of macOS does not support images in prompts (macOS 27 or later is required)";
+    case FMComposedPromptAddImageError.UnsupportedSDK:
+      return "libFoundationModels.dylib was built without the macOS 27 SDK; rebuild it with Xcode 27 or later";
+    default:
+      return "an unknown error occurred";
+  }
+}
+
 /**
  * Image attachment for including images in prompts.
+ *
+ * The file must exist when the prompt is sent.
  */
 export class ImageAttachment extends Attachment {
   readonly path: string;
@@ -48,15 +65,23 @@ export class ImageAttachment extends Attachment {
   }
 
   addToComposedPrompt(composedPromptPtr: FMComposedPrompt): void {
+    if (!statSync(this.path, { throwIfNoEntry: false })?.isFile()) {
+      throw new ImagePromptError(
+        `Failed to add image attachment: file does not exist at ${this.path}`,
+      );
+    }
+
     const native = getNativeBindings();
-    const success = native.composedPromptAddAttachment(
+    const error = native.composedPromptAddAttachment(
       composedPromptPtr,
       this.path,
       this.label ?? null,
     );
 
-    if (!success) {
-      throw new ImagePromptError("Failed to add image attachment");
+    if (error !== FMComposedPromptAddImageError.None) {
+      throw new ImagePromptError(
+        `Failed to add image attachment: ${describeImageError(error)}`,
+      );
     }
   }
 }

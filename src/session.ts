@@ -73,7 +73,12 @@ export class LanguageModelSession extends ManagedObject {
     return native.languageModelSessionIsResponding(this.ptr);
   }
 
-  /** Reset the session, clearing conversation history. */
+  /**
+   * Reset the native task state.
+   *
+   * This does not clear the conversation history, and Apple's native layer
+   * currently does nothing here. Create a new session to start over.
+   */
   reset(): void {
     const native = getNativeBindings();
     native.languageModelSessionReset(this.ptr);
@@ -183,13 +188,17 @@ export class LanguageModelSession extends ManagedObject {
       const native = getNativeBindings();
       let completed = false;
 
-      const callback = (status: number, contentPtr: Pointer | null) => {
+      const callback = (
+        status: number,
+        contentPtr: Pointer | null,
+        errorDescription?: string | null,
+      ) => {
         if (completed) return;
 
         if (status !== GenerationErrorCode.SUCCESS) {
           completed = true;
           if (contentPtr) native.fmRelease(contentPtr);
-          reject(statusCodeToError(status));
+          reject(statusCodeToError(status, errorDescription));
           return;
         }
 
@@ -237,10 +246,13 @@ export class LanguageModelSession extends ManagedObject {
       composedPrompt = composePrompt(prompt);
       const optionsJSON = options ? JSON.stringify(options.toJSON()) : null;
 
-      streamRef = native.languageModelSessionStreamResponse(
-        this.ptr,
-        composedPrompt,
-        optionsJSON,
+      streamRef = requirePointer(
+        native.languageModelSessionStreamResponse(
+          this.ptr,
+          composedPrompt,
+          optionsJSON,
+        ),
+        "languageModelSessionStreamResponse",
       );
 
       const queue: Array<

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import z from "zod";
 import { generable } from "../src/generable.js";
 import { guide } from "../src/generation-guide.js";
-import { dispatchResponseEvent } from "../src/ffi/events.js";
+import { dispatchResponseEvent, dispatchStructuredResponseEvent } from "../src/ffi/events.js";
 import { setNativeBindingsForTests } from "../src/ffi/native.js";
 import { createMockNative } from "./helpers/mock-native.js";
 
@@ -123,5 +123,14 @@ describe("schema regressions", () => {
     generable(z.object({ a: z.string(), b: z.number() }), "Two").generationSchema();
     expect(created).toHaveLength(2);
     expect(mock.releaseCalls.map(Number)).toEqual(created);
+  });
+
+  it("preserves descriptions of structured response errors", () => {
+    let result: unknown[] = [];
+    dispatchStructuredResponseEvent(
+      JSON.stringify({ type: "error", payload: { status: 9, description: "why it refused" } }),
+      (...args) => { result = args; },
+    );
+    expect(result).toEqual([9, null, "why it refused"]);
   });
 });

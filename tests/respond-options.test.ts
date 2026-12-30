@@ -3,7 +3,7 @@ import { setNativeBindingsForTests } from "../src/ffi/native.js";
 import { GenerationOptions, SamplingMode } from "../src/generation-options.js";
 import { GenerationSchema } from "../src/generation-schema.js";
 import { LanguageModelSession } from "../src/session.js";
-import { GenerationErrorCode } from "../src/errors.js";
+import { GenerationErrorCode, RefusalError } from "../src/errors.js";
 import { createMockNative } from "./helpers/mock-native.js";
 
 afterEach(() => setNativeBindingsForTests(null));
@@ -34,5 +34,21 @@ describe("response generation options", () => {
     expect(received).toEqual([JSON.stringify(options.toJSON()), JSON.stringify(options.toJSON())]);
     schema.release();
     session.release();
+  });
+});
+
+describe("structured response errors", () => {
+  it("includes the native description in the error", async () => {
+    const mock = createMockNative();
+    mock.languageModelSessionRespondWithSchema = (_s, _p, _schema, _o, callback) => {
+      queueMicrotask(() => callback(GenerationErrorCode.REFUSAL, null, "why it refused"));
+      return mock.nextPtr();
+    };
+    setNativeBindingsForTests(mock);
+    const session = new LanguageModelSession();
+    const generating = new GenerationSchema("Result", {}, new Map(), []);
+    const error = await session.respond("hello", { generating }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RefusalError);
+    expect((error as Error).message).toContain("why it refused");
   });
 });

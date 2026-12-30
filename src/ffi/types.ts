@@ -96,6 +96,7 @@ export type ResponseCallback = (status: number, text: string | null) => void;
 export type StructuredResponseCallback = (
   status: number,
   contentPtr: Pointer | null,
+  errorDescription?: string | null,
 ) => void;
 export type TokenCountCallback = (
   status: number,
