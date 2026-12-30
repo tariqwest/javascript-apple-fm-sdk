@@ -24,7 +24,8 @@
     "build/apple_fm_sdk_napi.node",
     "build/libFoundationModels.dylib",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc",

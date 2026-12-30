@@ -20,7 +20,7 @@ Details: [reference/UPSTREAM.md](reference/UPSTREAM.md).
 
 ```bash
 bun install                # Install dependencies
-bun run build:native       # Build the Swift dylib (macOS 26+ required)
+bun run build:native       # Build the Swift dylib (macOS 26+; Xcode 27+ for images and model variant)
 bun run build              # Compile TypeScript
 bun run build:all          # Build native + TypeScript
 bun run build:release      # Full release build + package verification

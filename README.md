@@ -83,7 +83,7 @@ To install from source or contribute, see [Development Installation](#developmen
 
 This release targets Apple’s [python-apple-fm-sdk](https://github.com/apple/python-apple-fm-sdk) **v0.2.3** at `715d7e1821d264175fa0287578eee27579bf1dfc`. The C ABI comes from the vendored submodule at `reference/python-apple-fm-sdk/foundation-models-c`. See [reference/UPSTREAM.md](reference/UPSTREAM.md).
 
-`SystemLanguageModel.variant` exposes the model's `displayName` when supported by the macOS runtime and build SDK; otherwise it is `null`.
+`SystemLanguageModel.variant` exposes the model's `displayName`, and `ImageAttachment` adds images to prompts. Both need macOS 27 and a `libFoundationModels.dylib` built with Xcode 27 or later. Otherwise `variant` is `null` and image prompts throw an `ImagePromptError`. If you build from source, run `bun run build:native` again after upgrading Xcode.
 
 ## Documentation
 
@@ -406,3 +406,6 @@ This publishes to npm (unless `--github-only`), pushes the git tag, and creates 
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The published package also contains a library compiled from Apple's
+[python-apple-fm-sdk](https://github.com/apple/python-apple-fm-sdk), licensed under Apache-2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
