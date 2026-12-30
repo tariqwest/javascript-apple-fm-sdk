@@ -7,6 +7,7 @@ import z from "zod";
 import {
   setNativeBindingsForTests,
 } from "../src/ffi/native.js";
+import { FMComposedPromptAddImageError } from "../src/ffi/types.js";
 import {
   Attachment,
   ImageAttachment,
@@ -35,7 +36,7 @@ describe("image prompts", () => {
     const calls: Array<{ path: string; label: string | null }> = [];
     mock.composedPromptAddAttachment = (_p, path, label) => {
       calls.push({ path, label });
-      return true;
+      return FMComposedPromptAddImageError.None;
     };
     const texts: string[] = [];
     mock.composedPromptAddText = (_p, text) => {
@@ -45,21 +46,41 @@ describe("image prompts", () => {
 
     const ptr = composePrompt([
       "What is in this image?",
-      new ImageAttachment("/tmp/photo.jpg", "photo"),
+      new ImageAttachment(import.meta.path, "photo"),
     ]);
     expect(ptr).toBeTruthy();
     expect(texts).toEqual(["What is in this image?"]);
-    expect(calls).toEqual([{ path: "/tmp/photo.jpg", label: "photo" }]);
+    expect(calls).toEqual([{ path: import.meta.path, label: "photo" }]);
   });
 
-  it("maps failed attachment add to ImagePromptError", () => {
+  it("explains why an image could not be added", () => {
     const mock = createMockNative();
-    mock.composedPromptAddAttachment = () => false;
     setNativeBindingsForTests(mock);
+    const cases: Array<[FMComposedPromptAddImageError, RegExp]> = [
+      [FMComposedPromptAddImageError.UnsupportedOS, /version of macOS/],
+      [FMComposedPromptAddImageError.UnsupportedSDK, /built without the macOS 27 SDK/],
+      [FMComposedPromptAddImageError.Unknown, /unknown error/],
+    ];
+    for (const [error, message] of cases) {
+      mock.composedPromptAddAttachment = () => error;
+      const compose = () => composePrompt(new ImageAttachment(import.meta.path));
+      expect(compose).toThrow(ImagePromptError);
+      expect(compose).toThrow(message);
+    }
+  });
 
-    expect(() => composePrompt(new ImageAttachment("/nope.png"))).toThrow(
-      ImagePromptError,
-    );
+  it("reports a missing image file without calling the native layer", () => {
+    const mock = createMockNative();
+    let called = false;
+    mock.composedPromptAddAttachment = () => {
+      called = true;
+      return FMComposedPromptAddImageError.None;
+    };
+    setNativeBindingsForTests(mock);
+    const compose = () => composePrompt(new ImageAttachment("/nope.png"));
+    expect(compose).toThrow(ImagePromptError);
+    expect(compose).toThrow(/does not exist at \/nope\.png/);
+    expect(called).toBe(false);
   });
 
   it("rejects invalid prompt component types", () => {

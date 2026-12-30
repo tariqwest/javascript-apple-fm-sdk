@@ -6,7 +6,7 @@
  */
 import { describe, it, expect, afterEach } from "bun:test";
 import { setNativeBindingsForTests } from "../src/ffi/native.js";
-import type { Pointer } from "../src/ffi/types.js";
+import { FMComposedPromptAddImageError, type Pointer } from "../src/ffi/types.js";
 import { LanguageModelSession } from "../src/session.js";
 import { ImageAttachment, composePrompt } from "../src/prompt.js";
 import { GenerationErrorCode } from "../src/errors.js";
@@ -73,6 +73,29 @@ describe("composed_prompt cleanup (Python #18 parity)", () => {
     expect(mock.releaseCalls).toContain(composed);
   });
 
+  it("rejects and cleans up when the native stream fails to start", async () => {
+    const mock = createMockNative();
+    let composed: Pointer | null = null;
+    mock.composedPromptInitialize = () => {
+      composed = mock.nextPtr();
+      return composed;
+    };
+    mock.languageModelSessionStreamResponse = () => 0 as Pointer;
+    let iterated = false;
+    mock.languageModelSessionResponseStreamIterate = () => {
+      iterated = true;
+    };
+    setNativeBindingsForTests(mock);
+
+    const session = new LanguageModelSession();
+    await expect(session.streamResponse("no stream").next()).rejects.toThrow(
+      /null pointer/i,
+    );
+    expect(iterated).toBe(false);
+    expect(mock.releaseCalls).toContain(composed);
+    expect(await session.respond("still usable")).toBe("ok");
+  });
+
   it("releases composed prompt when stream errors", async () => {
     const mock = createMockNative();
     let composed: Pointer | null = null;
@@ -102,11 +125,11 @@ describe("composed_prompt cleanup (Python #18 parity)", () => {
       composed = mock.nextPtr();
       return composed;
     };
-    mock.composedPromptAddAttachment = () => false;
+    mock.composedPromptAddAttachment = () => FMComposedPromptAddImageError.Unknown;
     setNativeBindingsForTests(mock);
 
     expect(() =>
-      composePrompt(["describe", new ImageAttachment("/tmp/missing.png")]),
+      composePrompt(["describe", new ImageAttachment(import.meta.path)]),
     ).toThrow(/image attachment/i);
     expect(composed).not.toBeNull();
     expect(mock.releaseCalls).toContain(composed);

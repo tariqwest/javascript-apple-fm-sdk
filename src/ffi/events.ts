@@ -61,6 +61,7 @@ export function dispatchStructuredResponseEvent(
     callback(
       (event.payload?.status as number) ?? GenerationErrorCode.UNKNOWN_ERROR,
       null,
+      (event.payload?.description as string | null | undefined) ?? null,
     );
   }
 }

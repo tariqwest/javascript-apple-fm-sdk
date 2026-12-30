@@ -6,7 +6,7 @@ JavaScript/TypeScript SDK for Apple's on-device Foundation Models (SystemLanguag
 
 ## Upstream pin
 
-Compatible with **apple/python-apple-fm-sdk** `v0.2.2` (`618da8f1256c6d8008573aacb29705db86c1b11f`).
+Compatible with **apple/python-apple-fm-sdk** `v0.2.3` (`715d7e1821d264175fa0287578eee27579bf1dfc`).
 
 ```bash
 git submodule update --init --recursive
@@ -20,7 +20,7 @@ Details: [reference/UPSTREAM.md](reference/UPSTREAM.md).
 
 ```bash
 bun install                # Install dependencies
-bun run build:native       # Build the Swift dylib (macOS 26+ required)
+bun run build:native       # Build the Swift dylib (macOS 26+; Xcode 27+ for images and model variant)
 bun run build              # Compile TypeScript
 bun run build:all          # Build native + TypeScript
 bun run build:release      # Full release build + package verification

@@ -2,7 +2,7 @@
  * Lightweight NativeBindings mock for unit tests (no dylib).
  */
 import type { NativeBindings } from "../../src/ffi/native.js";
-import type { Pointer } from "../../src/ffi/types.js";
+import { FMComposedPromptAddImageError, type Pointer } from "../../src/ffi/types.js";
 import { GenerationErrorCode } from "../../src/errors.js";
 
 export type MockNative = NativeBindings & {
@@ -36,7 +36,7 @@ export function createMockNative(overrides: Partial<NativeBindings> = {}): MockN
 
     composedPromptInitialize: () => nextPtr(),
     composedPromptAddText: () => {},
-    composedPromptAddAttachment: () => true,
+    composedPromptAddAttachment: () => FMComposedPromptAddImageError.None,
 
     languageModelSessionRespond: (_session, _prompt, _opts, callback) => {
       queueMicrotask(() => {

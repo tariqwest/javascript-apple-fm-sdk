@@ -26,9 +26,21 @@ fi
 
 mkdir -p build
 
+# Image attachments and the model variant are compiled in only with this flag,
+# and they need the macOS 27 SDK. Mirrors build_backend.py in the Python SDK.
+SWIFT_FLAGS=()
+SDK_VERSION=$(xcrun --sdk macosx --show-sdk-version 2>/dev/null || true)
+SDK_MAJOR=${SDK_VERSION%%.*}
+if [[ "$SDK_MAJOR" =~ ^[0-9]+$ ]] && (( SDK_MAJOR >= 27 )); then
+  SWIFT_FLAGS+=(-Xswiftc -DFM_HAS_MACOS_27_SDK)
+else
+  echo "Warning: macOS SDK ${SDK_VERSION:-unknown} is older than 27; image prompts and the model variant will be unavailable." >&2
+fi
+
 echo "Building Swift package (release) …"
 pushd "$FM_C_DIR" > /dev/null
-swift build -c release 2>&1
+# The expansion guard keeps an empty array safe under `set -u` in bash 3.2.
+swift build -c release ${SWIFT_FLAGS[@]+"${SWIFT_FLAGS[@]}"} 2>&1
 popd > /dev/null
 
 # Copy the built dylib to build/

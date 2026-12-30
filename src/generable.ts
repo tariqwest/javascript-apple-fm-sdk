@@ -120,6 +120,26 @@ export interface GenerableSchema<T = unknown> {
 // --- generable() factory ---
 
 /**
+ * Build a schema name that other schemas can refer to.
+ *
+ * The native layer reads array types with `array<(\w+)>`. Any other character
+ * in the name makes it fall back to an array of strings without an error.
+ */
+function uniqueReferenceName(name: string, used: Set<string>): string {
+  const base = name.replace(/[^A-Za-z0-9_]/g, "_");
+  let candidate = base;
+  for (let n = 2; used.has(candidate); n += 1) candidate = `${base}_${n}`;
+  used.add(candidate);
+  return candidate;
+}
+
+/**
+ * Descriptions passed to `generable()`, keyed by Zod object, so a generable
+ * nested through its `zodSchema` keeps its description in the parent schema.
+ */
+const generableDescriptions = new WeakMap<ZodTypeAny, string>();
+
+/**
  * Create a guided generation schema from a Zod object schema.
  *
  * This is the TypeScript equivalent of Python's `@fm.generable` decorator.
@@ -145,7 +165,13 @@ export function generable<T extends ZodRawShape>(
   // Derive name from description or generate one
   const name = descriptionOrName ?? `GenerableSchema_${Date.now()}`;
   const description = descriptionOrName;
-  const buildSchema = (object: ZodObject<ZodRawShape>, schemaName: string, schemaDescription?: string): GenerationSchema => {
+  if (description !== undefined) generableDescriptions.set(schema, description);
+  const buildSchema = (
+    object: ZodObject<ZodRawShape>,
+    schemaName: string,
+    usedNames: Set<string>,
+    schemaDescription?: string,
+  ): GenerationSchema => {
     const properties = new Map<string, PropertyMeta>();
     const nestedSchemas: GenerationSchema[] = [];
     for (const [key, field] of Object.entries(object.shape)) {
@@ -158,7 +184,12 @@ export function generable<T extends ZodRawShape>(
         guides: guideMeta?.constraints ?? {},
       };
       if (nestedType instanceof z.ZodObject) {
-        const nested = buildSchema(nestedType, `${schemaName}_${key}`);
+        const nested = buildSchema(
+          nestedType,
+          uniqueReferenceName(`${schemaName}_${key}`, usedNames),
+          usedNames,
+          generableDescriptions.get(nestedType),
+        );
         meta.nestedSchema = nested;
         nestedSchemas.push(nested, ...nested.nestedSchemas);
       }
@@ -177,7 +208,7 @@ export function generable<T extends ZodRawShape>(
 
     generationSchema(): GenerationSchema {
       if (!_generationSchema) {
-        _generationSchema = buildSchema(schema, name, description);
+        _generationSchema = buildSchema(schema, name, new Set([name]), description);
       }
       return _generationSchema;
     },

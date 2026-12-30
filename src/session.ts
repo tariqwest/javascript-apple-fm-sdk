@@ -29,6 +29,11 @@ export interface LanguageModelSessionOptions {
 export interface RespondOptions {
   options?: GenerationOptions;
   generating?: GenerationSchema | GenerableSchema<unknown>;
+  /**
+   * A JSON Schema object to generate against, for schemas that don't come from
+   * `generable()`. Cannot be combined with `generating`.
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 // --- Class ---
@@ -73,7 +78,12 @@ export class LanguageModelSession extends ManagedObject {
     return native.languageModelSessionIsResponding(this.ptr);
   }
 
-  /** Reset the session, clearing conversation history. */
+  /**
+   * Reset the native task state.
+   *
+   * This does not clear the conversation history, and Apple's native layer
+   * currently does nothing here. Create a new session to start over.
+   */
   reset(): void {
     const native = getNativeBindings();
     native.languageModelSessionReset(this.ptr);
@@ -96,11 +106,16 @@ export class LanguageModelSession extends ManagedObject {
    * - Plain text: `respond(prompt)` returns the response string.
    * - Structured: `respond(prompt, { generating: schema })` returns a
    *   `GeneratedContent` instance.
+   * - JSON Schema: `respond(prompt, { jsonSchema })` also returns a
+   *   `GeneratedContent` instance.
    */
   async respond(
     prompt: Prompt,
     opts?: RespondOptions,
   ): Promise<string | GeneratedContent> {
+    if (opts?.generating && opts.jsonSchema) {
+      throw new Error("Cannot specify both 'generating' and 'jsonSchema'");
+    }
     if (this._requestLock) {
       throw new Error("Session already has an active request");
     }
@@ -119,7 +134,9 @@ export class LanguageModelSession extends ManagedObject {
         ? opts.generating instanceof GenerationSchema
           ? opts.generating
           : opts.generating.generationSchema()
-        : null;
+        : opts?.jsonSchema
+          ? JSON.stringify(opts.jsonSchema)
+          : null;
 
       if (schema) {
         return await this._respondStructured(composedPrompt, schema, optionsJSON);
@@ -173,23 +190,27 @@ export class LanguageModelSession extends ManagedObject {
     });
   }
 
-  /** Internal: structured respond using languageModelSessionRespondWithSchema. */
+  /** Internal: structured respond with a native schema or a JSON Schema string. */
   private _respondStructured(
     composedPrompt: FMComposedPrompt,
-    schema: GenerationSchema,
+    schema: GenerationSchema | string,
     optionsJSON: string | null,
   ): Promise<GeneratedContent> {
     return new Promise<GeneratedContent>((resolve, reject) => {
       const native = getNativeBindings();
       let completed = false;
 
-      const callback = (status: number, contentPtr: Pointer | null) => {
+      const callback = (
+        status: number,
+        contentPtr: Pointer | null,
+        errorDescription?: string | null,
+      ) => {
         if (completed) return;
 
         if (status !== GenerationErrorCode.SUCCESS) {
           completed = true;
           if (contentPtr) native.fmRelease(contentPtr);
-          reject(statusCodeToError(status));
+          reject(statusCodeToError(status, errorDescription));
           return;
         }
 
@@ -204,13 +225,22 @@ export class LanguageModelSession extends ManagedObject {
         resolve(content);
       };
 
-      this._activeTask = native.languageModelSessionRespondWithSchema(
-        this.ptr,
-        composedPrompt,
-        schema.ptr,
-        optionsJSON,
-        callback,
-      );
+      this._activeTask =
+        typeof schema === "string"
+          ? native.languageModelSessionRespondWithSchemaFromJSON(
+              this.ptr,
+              composedPrompt,
+              schema,
+              optionsJSON,
+              callback,
+            )
+          : native.languageModelSessionRespondWithSchema(
+              this.ptr,
+              composedPrompt,
+              schema.ptr,
+              optionsJSON,
+              callback,
+            );
     });
   }
 
@@ -237,10 +267,13 @@ export class LanguageModelSession extends ManagedObject {
       composedPrompt = composePrompt(prompt);
       const optionsJSON = options ? JSON.stringify(options.toJSON()) : null;
 
-      streamRef = native.languageModelSessionStreamResponse(
-        this.ptr,
-        composedPrompt,
-        optionsJSON,
+      streamRef = requirePointer(
+        native.languageModelSessionStreamResponse(
+          this.ptr,
+          composedPrompt,
+          optionsJSON,
+        ),
+        "languageModelSessionStreamResponse",
       );
 
       const queue: Array<

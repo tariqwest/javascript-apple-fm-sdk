@@ -17,6 +17,7 @@ import {
   dispatchToolCallEvent,
 } from "./events.js";
 import type {
+  FMComposedPromptAddImageError,
   Pointer,
   ResponseCallback,
   StructuredResponseCallback,
@@ -98,7 +99,7 @@ export interface NativeBindings {
     prompt: Pointer,
     imagePath: string,
     label: string | null,
-  ): boolean;
+  ): FMComposedPromptAddImageError;
 
   // --- Response ---
   languageModelSessionRespond(

@@ -81,9 +81,9 @@ To install from source or contribute, see [Development Installation](#developmen
 
 ## Compatible upstream
 
-This release targets Apple’s [python-apple-fm-sdk](https://github.com/apple/python-apple-fm-sdk) **v0.2.2** at `618da8f1256c6d8008573aacb29705db86c1b11f`. The C ABI comes from the vendored submodule at `reference/python-apple-fm-sdk/foundation-models-c`. See [reference/UPSTREAM.md](reference/UPSTREAM.md).
+This release targets Apple’s [python-apple-fm-sdk](https://github.com/apple/python-apple-fm-sdk) **v0.2.3** at `715d7e1821d264175fa0287578eee27579bf1dfc`. The C ABI comes from the vendored submodule at `reference/python-apple-fm-sdk/foundation-models-c`. See [reference/UPSTREAM.md](reference/UPSTREAM.md).
 
-`SystemLanguageModel.variant` exposes the model's `displayName` when supported by the macOS runtime and build SDK; otherwise it is `null`.
+`SystemLanguageModel.variant` exposes the model's `displayName`, and `ImageAttachment` adds images to prompts. Both need macOS 27 and a `libFoundationModels.dylib` built with Xcode 27 or later. Otherwise `variant` is `null` and image prompts throw an `ImagePromptError`. If you build from source, run `bun run build:native` again after upgrading Xcode.
 
 ## Documentation
 
@@ -176,6 +176,22 @@ async function generateCat() {
 }
 
 await generateCat();
+```
+
+To use a JSON Schema you already have, pass it as `jsonSchema` instead of `generating`:
+
+```typescript
+const session = new fm.LanguageModelSession();
+const cat = await session.respond("Generate an adorable rescue cat", {
+    jsonSchema: {
+        title: "Cat",
+        type: "object",
+        properties: { name: { type: "string" }, age: { type: "integer" } },
+        required: ["name", "age"],
+        additionalProperties: false,
+        "x-order": ["name", "age"],
+    },
+});
 ```
 
 ### Tools
@@ -333,6 +349,7 @@ node --input-type=module -e "import fm from './dist/index.js'; console.log(fm.is
 - **Language**: Implemented in TypeScript; published as ESM JavaScript + declaration files. Plain JavaScript projects consume the npm package normally.
 - **Generables**: Python uses a `@fm.generable` class decorator; JS/TS uses a `fm.generable(zodSchema)` factory function.
 - **Schema constraints**: Python uses `fm.guide("description", range=(0, 20))`; JS/TS uses `fm.guide(z.number(), { description: "Age in years", range: [0, 20] })`.
+- **Seeds**: `SamplingMode.random({ seed })` needs `top` or `probabilityThreshold` to have any effect. Python raises an error for a seed on its own; this SDK accepts it, ignores it as Apple's native code does, and prints a one-time warning.
 - **Tool return values**: Tools in both SDKs return strings that are passed back to the model.
 
 ## Contributing
@@ -389,3 +406,6 @@ This publishes to npm (unless `--github-only`), pushes the git tag, and creates 
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+The published package also contains a library compiled from Apple's
+[python-apple-fm-sdk](https://github.com/apple/python-apple-fm-sdk), licensed under Apache-2.0. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

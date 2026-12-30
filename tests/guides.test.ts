@@ -73,6 +73,27 @@ describe("guide()", () => {
     expect(meta.constraints.constant).toBe("hello");
   });
 
+  it("rejects invalid constraint values", () => {
+    const invalid: Array<[string, Record<string, unknown>]> = [
+      ["'anyOf'", { anyOf: "red" }],
+      ["'anyOf'", { anyOf: ["red", 1] }],
+      ["'constant'", { constant: 1 }],
+      ["'count'", { count: 0 }],
+      ["'count'", { count: 1.5 }],
+      ["'minItems'", { minItems: -1 }],
+      ["'maxItems'", { maxItems: 2.5 }],
+      ["'minimum'", { minimum: "0" }],
+      ["'maximum'", { maximum: Number.NaN }],
+      ["'range'", { range: [1] }],
+      ["'range'", { range: [1, "5"] }],
+      ["'regex'", { regex: /a+/ }],
+    ];
+    for (const [message, constraints] of invalid) {
+      expect(() => guide(z.string(), constraints as never)).toThrow(message);
+    }
+    expect(() => guide(z.array(z.string()), { minItems: 0, maxItems: 0 })).not.toThrow();
+  });
+
   it("combines description with constraints", () => {
     const schema = guide(z.string(), {
       description: "Sentiment of the review",

@@ -6,9 +6,9 @@ This SDK tracks Apple’s Python Foundation Models SDK and its in-tree
 | Field | Value |
 |-------|--------|
 | Repository | https://github.com/apple/python-apple-fm-sdk |
-| Compatible with | **v0.2.2** |
-| Commit | `618da8f1256c6d8008573aacb29705db86c1b11f` |
-| Tag | `v0.2.2` |
+| Compatible with | **v0.2.3** |
+| Commit | `715d7e1821d264175fa0287578eee27579bf1dfc` |
+| Tag | `v0.2.3` |
 | Submodule path | `reference/python-apple-fm-sdk` |
 | C package path | `reference/python-apple-fm-sdk/foundation-models-c` |
 

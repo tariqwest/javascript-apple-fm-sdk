@@ -74,6 +74,25 @@ async function streaming(): Promise<void> {
   console.log(`  -> snapshots: ${snapshotCount}, final length: ${previous.length}`);
 }
 
+// --- README: JSON Schema ---
+async function jsonSchema(): Promise<void> {
+  requireModel();
+  const session = new fm.LanguageModelSession();
+  const cat = await session.respond("Generate an adorable rescue cat", {
+    jsonSchema: {
+      title: "Cat",
+      type: "object",
+      properties: { name: { type: "string" }, age: { type: "integer" } },
+      required: ["name", "age"],
+      additionalProperties: false,
+      "x-order": ["name", "age"],
+    },
+  });
+  if (!(cat instanceof fm.GeneratedContent) || typeof cat.value("name") !== "string") {
+    throw new Error("Expected generated content with a name");
+  }
+}
+
 // --- README: Guided generation ---
 async function guidedGeneration(): Promise<void> {
   const Cat = fm.generable(
@@ -220,6 +239,7 @@ async function main(): Promise<void> {
   await run("basic usage", basicUsage);
   await run("streaming responses", streaming);
   await run("guided generation", guidedGeneration);
+  await run("JSON Schema", jsonSchema);
   await run("tools", tools);
   await run("generation options", generationOptions);
   await run("transcripts", transcripts);

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "bun:test";
+import { describe, it, expect, spyOn } from "bun:test";
 import {
   GenerationOptions,
   SamplingMode,
@@ -69,6 +69,28 @@ describe("SamplingMode", () => {
     );
   });
 
+  it("random() throws if seed is not an integer", () => {
+    expect(() => SamplingMode.random({ top: 5, seed: 1.5 })).toThrow(
+      "'seed' must be an integer",
+    );
+  });
+
+  it("random() accepts a lone seed and warns once that it is ignored", () => {
+    const emitWarning = spyOn(process, "emitWarning").mockImplementation(() => {});
+    try {
+      SamplingMode.random({ top: 50, seed: 42 });
+      SamplingMode.random({ probabilityThreshold: 0.9, seed: 42 });
+      expect(emitWarning).not.toHaveBeenCalled();
+
+      expect(SamplingMode.random({ seed: 42 }).seed).toBe(42);
+      SamplingMode.random({ seed: 43 });
+      expect(emitWarning).toHaveBeenCalledTimes(1);
+      expect(String(emitWarning.mock.calls[0]?.[0])).toContain("'seed' has no effect");
+    } finally {
+      emitWarning.mockRestore();
+    }
+  });
+
   it("random() accepts edge values 0.0 and 1.0 for probabilityThreshold", () => {
     expect(() => SamplingMode.random({ probabilityThreshold: 0.0 })).not.toThrow();
     expect(() => SamplingMode.random({ probabilityThreshold: 1.0 })).not.toThrow();
@@ -110,6 +132,26 @@ describe("GenerationOptions", () => {
     expect(opts.maximumResponseTokens).toBe(200);
   });
 
+  it("rejects invalid temperature and token limits", () => {
+    for (const temperature of [-0.1, Number.NaN, "0.5" as unknown as number]) {
+      expect(() => new GenerationOptions({ temperature })).toThrow("'temperature'");
+    }
+    for (const maximumResponseTokens of [0, -1, 1.5]) {
+      expect(() => new GenerationOptions({ maximumResponseTokens })).toThrow(
+        "'maximumResponseTokens' must be a positive integer",
+      );
+    }
+    expect(new GenerationOptions({ temperature: 0 }).toJSON()).toEqual({ temperature: 0 });
+  });
+
+  it("treats null like an omitted option", () => {
+    const options = new GenerationOptions({
+      temperature: null as unknown as undefined,
+      maximumResponseTokens: null as unknown as undefined,
+    });
+    expect(options.toJSON()).toEqual({});
+  });
+
   it("toJSON() serializes for the C API", () => {
     const opts = new GenerationOptions({
       sampling: SamplingMode.random({ top: 50, seed: 42 }),
@@ -140,5 +182,19 @@ describe("GenerationOptions", () => {
     const opts = new GenerationOptions({ sampling: SamplingMode.greedy() });
     const json = opts.toJSON();
     expect(json.sampling).toEqual({ mode: "greedy" });
+  });
+});
+
+describe("sampling parameters in options JSON", () => {
+  it("sends numbers, because the C layer ignores strings", () => {
+    const topK = new GenerationOptions({
+      sampling: SamplingMode.random({ top: 50, seed: 42 }),
+    });
+    expect(topK.toJSON().sampling).toEqual({ mode: "random", top_k: 50, seed: 42 });
+
+    const topP = new GenerationOptions({
+      sampling: SamplingMode.random({ probabilityThreshold: 0.9, seed: 7 }),
+    });
+    expect(topP.toJSON().sampling).toEqual({ mode: "random", top_p: 0.9, seed: 7 });
   });
 });

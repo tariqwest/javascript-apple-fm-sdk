@@ -19,6 +19,18 @@ export interface SamplingModeOptions {
   seed?: number;
 }
 
+let warnedAboutLoneSeed = false;
+
+function warnAboutLoneSeed(): void {
+  if (warnedAboutLoneSeed) return;
+  warnedAboutLoneSeed = true;
+  process.emitWarning(
+    "'seed' has no effect without 'top' or 'probabilityThreshold'. " +
+      "Set one of them to get reproducible sampling.",
+    { type: "FoundationModelsWarning", code: "FM_SEED_IGNORED" },
+  );
+}
+
 /**
  * Defines how values are sampled from the model's probability distribution.
  */
@@ -43,7 +55,13 @@ export class SamplingMode {
     return new SamplingMode(SamplingModeType.GREEDY);
   }
 
-  /** Randomly select from high-probability tokens. */
+  /**
+   * Randomly select from high-probability tokens.
+   *
+   * `seed` only takes effect together with `top` or `probabilityThreshold`.
+   * The Python SDK rejects a seed on its own; here it is ignored with a
+   * one-time warning so existing callers keep working.
+   */
   static random(options?: SamplingModeOptions): SamplingMode {
     if (
       options?.top !== undefined &&
@@ -71,6 +89,18 @@ export class SamplingMode {
       );
     }
 
+    if (options?.seed !== undefined) {
+      if (!Number.isInteger(options.seed)) {
+        throw new Error("'seed' must be an integer");
+      }
+      if (
+        options.top === undefined &&
+        options.probabilityThreshold === undefined
+      ) {
+        warnAboutLoneSeed();
+      }
+    }
+
     return new SamplingMode(SamplingModeType.RANDOM, options);
   }
 }
@@ -90,9 +120,25 @@ export class GenerationOptions {
   readonly maximumResponseTokens?: number;
 
   constructor(init?: GenerationOptionsInit) {
+    const temperature = init?.temperature ?? undefined;
+    const maximumResponseTokens = init?.maximumResponseTokens ?? undefined;
+
+    if (temperature !== undefined && !Number.isFinite(temperature)) {
+      throw new Error("'temperature' must be a number");
+    }
+    if (temperature !== undefined && temperature < 0) {
+      throw new Error("'temperature' must be non-negative");
+    }
+    if (
+      maximumResponseTokens !== undefined &&
+      (!Number.isInteger(maximumResponseTokens) || maximumResponseTokens <= 0)
+    ) {
+      throw new Error("'maximumResponseTokens' must be a positive integer");
+    }
+
     this.sampling = init?.sampling;
-    this.temperature = init?.temperature;
-    this.maximumResponseTokens = init?.maximumResponseTokens;
+    this.temperature = temperature;
+    this.maximumResponseTokens = maximumResponseTokens;
   }
 
   /** Serialize to the JSON format expected by the C API's optionsJSON parameter. */

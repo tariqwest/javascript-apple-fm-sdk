@@ -4,7 +4,7 @@
  * Checks compiled output, native artifacts, and basic addon loading.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +21,7 @@ const requiredPaths = [
   "build/libFoundationModels.dylib",
   "README.md",
   "LICENSE",
+  "THIRD_PARTY_NOTICES.md",
 ];
 
 let failed = false;
@@ -42,6 +43,24 @@ for (const rel of staleArtifacts) {
   if (existsSync(resolve(root, rel))) {
     console.error(`stale artifact present (run 'bun run build'): ${rel}`);
     failed = true;
+  }
+}
+
+// Without the macOS 27 SDK the library builds fine but silently lacks image
+// prompts and the model variant, so look for the framework symbols they use.
+const dylib = resolve(root, "build/libFoundationModels.dylib");
+if (existsSync(dylib)) {
+  const contents = readFileSync(dylib);
+  for (const symbol of [
+    "$s16FoundationModels10AttachmentV",
+    "$s16FoundationModels19SystemLanguageModelC7VariantV",
+  ]) {
+    if (!contents.includes(symbol)) {
+      console.error(
+        `libFoundationModels.dylib lacks ${symbol}; rebuild it with Xcode 27 or later (bun run build:native)`,
+      );
+      failed = true;
+    }
   }
 }
 

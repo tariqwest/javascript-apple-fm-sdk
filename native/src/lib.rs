@@ -373,11 +373,11 @@ pub fn composed_prompt_add_attachment(
     prompt: f64,
     image_path: String,
     label: Option<String>,
-) -> napi::Result<bool> {
+) -> napi::Result<i32> {
     let path_c = to_c_string(&image_path)?;
     let label_c = label.as_ref().map(|s| to_c_string(s)).transpose()?;
     let mut error: c_int = 0;
-    let result = unsafe {
+    let added = unsafe {
         FMComposedPromptAddAttachment(
             f64_to_ptr(prompt),
             path_c.as_ptr(),
@@ -385,7 +385,12 @@ pub fn composed_prompt_add_attachment(
             &mut error,
         )
     };
-    Ok(result)
+    // FMComposedPromptAddImageError: 0 is none, 3 is unknown.
+    Ok(match (added, error) {
+        (true, _) => 0,
+        (false, 0) => 3,
+        (false, code) => code,
+    })
 }
 
 // --- Transcript ---
@@ -781,6 +786,24 @@ extern "C" fn stream_callback_trampoline(
     }
 }
 
+/// On failure the C layer returns a retained content object that wraps the error
+/// message. Read the message and release the object, which nothing else owns.
+fn take_error_description(content: *mut c_void) -> Option<String> {
+    if content.is_null() {
+        return None;
+    }
+    let json = unsafe {
+        let json = take_c_string(FMGeneratedContentGetJSONString(content));
+        FMRelease(content);
+        json
+    };
+    let description = match serde_json::from_str::<serde_json::Value>(&json) {
+        Ok(serde_json::Value::String(text)) => text,
+        _ => json,
+    };
+    if description.is_empty() { None } else { Some(description) }
+}
+
 extern "C" fn structured_response_callback_trampoline(
     status: c_int,
     content: *mut c_void,
@@ -793,7 +816,11 @@ extern "C" fn structured_response_callback_trampoline(
             content as usize
         )
     } else {
-        format!("{{\"type\":\"error\",\"payload\":{{\"status\":{}}}}}", status)
+        serde_json::json!({
+            "type": "error",
+            "payload": {"status": status, "description": take_error_description(content)},
+        })
+        .to_string()
     };
     call_string_callback(structured_callbacks(), id, json);
     remove_string_callback(structured_callbacks(), id);
