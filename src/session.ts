@@ -29,6 +29,11 @@ export interface LanguageModelSessionOptions {
 export interface RespondOptions {
   options?: GenerationOptions;
   generating?: GenerationSchema | GenerableSchema<unknown>;
+  /**
+   * A JSON Schema object to generate against, for schemas that don't come from
+   * `generable()`. Cannot be combined with `generating`.
+   */
+  jsonSchema?: Record<string, unknown>;
 }
 
 // --- Class ---
@@ -101,11 +106,16 @@ export class LanguageModelSession extends ManagedObject {
    * - Plain text: `respond(prompt)` returns the response string.
    * - Structured: `respond(prompt, { generating: schema })` returns a
    *   `GeneratedContent` instance.
+   * - JSON Schema: `respond(prompt, { jsonSchema })` also returns a
+   *   `GeneratedContent` instance.
    */
   async respond(
     prompt: Prompt,
     opts?: RespondOptions,
   ): Promise<string | GeneratedContent> {
+    if (opts?.generating && opts.jsonSchema) {
+      throw new Error("Cannot specify both 'generating' and 'jsonSchema'");
+    }
     if (this._requestLock) {
       throw new Error("Session already has an active request");
     }
@@ -124,7 +134,9 @@ export class LanguageModelSession extends ManagedObject {
         ? opts.generating instanceof GenerationSchema
           ? opts.generating
           : opts.generating.generationSchema()
-        : null;
+        : opts?.jsonSchema
+          ? JSON.stringify(opts.jsonSchema)
+          : null;
 
       if (schema) {
         return await this._respondStructured(composedPrompt, schema, optionsJSON);
@@ -178,10 +190,10 @@ export class LanguageModelSession extends ManagedObject {
     });
   }
 
-  /** Internal: structured respond using languageModelSessionRespondWithSchema. */
+  /** Internal: structured respond with a native schema or a JSON Schema string. */
   private _respondStructured(
     composedPrompt: FMComposedPrompt,
-    schema: GenerationSchema,
+    schema: GenerationSchema | string,
     optionsJSON: string | null,
   ): Promise<GeneratedContent> {
     return new Promise<GeneratedContent>((resolve, reject) => {
@@ -213,13 +225,22 @@ export class LanguageModelSession extends ManagedObject {
         resolve(content);
       };
 
-      this._activeTask = native.languageModelSessionRespondWithSchema(
-        this.ptr,
-        composedPrompt,
-        schema.ptr,
-        optionsJSON,
-        callback,
-      );
+      this._activeTask =
+        typeof schema === "string"
+          ? native.languageModelSessionRespondWithSchemaFromJSON(
+              this.ptr,
+              composedPrompt,
+              schema,
+              optionsJSON,
+              callback,
+            )
+          : native.languageModelSessionRespondWithSchema(
+              this.ptr,
+              composedPrompt,
+              schema.ptr,
+              optionsJSON,
+              callback,
+            );
     });
   }
 

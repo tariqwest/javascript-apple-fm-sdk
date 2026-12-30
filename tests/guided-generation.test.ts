@@ -2,6 +2,7 @@ import { describe, it, expect } from "bun:test";
 import z from "zod";
 import { generable, GeneratedContent, GenerationID } from "../src/generable.js";
 import { guide } from "../src/generation-guide.js";
+import { FoundationModelsError } from "../src/errors.js";
 
 describe("GenerationID", () => {
   it("generates a UUID by default", () => {
@@ -191,5 +192,32 @@ describe.skipIf(!process.env.FM_NATIVE)("Guided generation (native)", () => {
       { generating: ProductCountGuide.generationSchema() },
     );
     expect(response).toBeDefined();
+  });
+
+  it("generates from a raw JSON Schema", async () => {
+    const { LanguageModelSession } = await import("../src/session.js");
+    const session = new LanguageModelSession();
+    const content = await session.respond("Create a profile for a cat named Luna.", {
+      jsonSchema: {
+        title: "Cat",
+        type: "object",
+        properties: { name: { type: "string" }, age: { type: "integer" } },
+        required: ["name", "age"],
+        additionalProperties: false,
+        "x-order": ["name", "age"],
+      },
+    });
+    expect(content).toBeInstanceOf(GeneratedContent);
+    expect(typeof (content as GeneratedContent).value("name")).toBe("string");
+  });
+
+  it("explains why an invalid JSON Schema was rejected", async () => {
+    const { LanguageModelSession } = await import("../src/session.js");
+    const session = new LanguageModelSession();
+    const error = await session
+      .respond("Anything", { jsonSchema: { type: 5 } })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(FoundationModelsError);
+    expect((error as Error).message).toMatch(/: \S/);
   });
 });

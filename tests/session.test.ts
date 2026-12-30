@@ -83,4 +83,23 @@ describe.skipIf(!process.env.FM_NATIVE)("LanguageModelSession (native)", () => {
     expect(typeof response).toBe("string");
     expect(response.length).toBeGreaterThan(0);
   });
+
+  it("the same seed gives the same output", async () => {
+    const { LanguageModelSession } = await import("../src/session.js");
+    const { GenerationOptions, SamplingMode } = await import(
+      "../src/generation-options.js"
+    );
+    const prompt = "Invent a name for a fantasy city and describe it in two sentences.";
+    for (const sampling of [
+      SamplingMode.random({ top: 50, seed: 42 }),
+      SamplingMode.random({ probabilityThreshold: 0.9, seed: 42 }),
+    ]) {
+      const options = new GenerationOptions({ sampling, temperature: 1.5 });
+      const responses = new Set<unknown>();
+      for (let i = 0; i < 3; i += 1) {
+        responses.add(await new LanguageModelSession().respond(prompt, { options }));
+      }
+      expect(responses.size).toBe(1);
+    }
+  });
 });

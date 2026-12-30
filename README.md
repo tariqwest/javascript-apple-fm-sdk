@@ -178,6 +178,22 @@ async function generateCat() {
 await generateCat();
 ```
 
+To use a JSON Schema you already have, pass it as `jsonSchema` instead of `generating`:
+
+```typescript
+const session = new fm.LanguageModelSession();
+const cat = await session.respond("Generate an adorable rescue cat", {
+    jsonSchema: {
+        title: "Cat",
+        type: "object",
+        properties: { name: { type: "string" }, age: { type: "integer" } },
+        required: ["name", "age"],
+        additionalProperties: false,
+        "x-order": ["name", "age"],
+    },
+});
+```
+
 ### Tools
 
 Define tools by extending the `Tool` class. The model can invoke them during a conversation.
