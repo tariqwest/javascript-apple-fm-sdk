@@ -85,6 +85,8 @@ This release targets Apple’s [python-apple-fm-sdk](https://github.com/apple/py
 
 `SystemLanguageModel.variant` exposes the model's `displayName`, and `ImageAttachment` adds images to prompts. Both need macOS 27 and a `libFoundationModels.dylib` built with Xcode 27 or later. Otherwise `variant` is `null` and image prompts throw an `ImagePromptError`. If you build from source, run `bun run build:native` again after upgrading Xcode.
 
+On macOS 27 the framework raises the new `LanguageModelError` type. `build.sh` applies a small checked-in patch ([scripts/patches/macos27-language-model-error.patch](scripts/patches/macos27-language-model-error.patch)) to the vendored bindings so those errors still surface as typed SDK errors (`ExceededContextWindowSizeError`, `GuardrailViolationError`, …) instead of an unknown error. The submodule pin is unchanged; see [reference/UPSTREAM.md](reference/UPSTREAM.md).
+
 ## Documentation
 
 - [Python SDK documentation](https://apple.github.io/python-apple-fm-sdk/) (the JS/TS API follows the same structure)
